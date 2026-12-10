@@ -1,6 +1,6 @@
 import cv2
-from hand_tracking import HandTracker
-from config import CAMERA_INDEX
+from .hand_tracking import HandTracker
+from .config import CAMERA_INDEX
 
 def main():
     tracker = HandTracker()

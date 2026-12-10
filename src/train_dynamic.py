@@ -3,8 +3,8 @@ import joblib
 import tensorflow as tf
 from sklearn.preprocessing import LabelEncoder
 from sklearn.metrics import classification_report
-from config import *
-from training_data import load_data, split
+from .config import *
+from .training_data import load_data, split
 
 def main():
     tf.keras.utils.set_random_seed(42)

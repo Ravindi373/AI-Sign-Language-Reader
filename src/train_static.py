@@ -2,8 +2,8 @@ import joblib
 import matplotlib.pyplot as plt
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import classification_report, ConfusionMatrixDisplay
-from config import *
-from training_data import load_data, split
+from .config import *
+from .training_data import load_data, split
 
 def main():
     X,y,g=load_data(STATIC_DIR,(FEATURE_SIZE,),STATIC_LETTERS)
