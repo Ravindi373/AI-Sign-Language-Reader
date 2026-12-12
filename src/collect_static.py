@@ -1,8 +1,3 @@
-<<<<<<< HEAD
-=======
-from .collect import collect
->>>>>>> a323ae5 (Implement hands-free static and dynamic gesture collection and automatic sign-to-text recognition)
-
 import cv2
 import numpy as np
 import time
