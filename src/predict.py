@@ -6,7 +6,7 @@ from . import config as c
 from .hand_tracking import HandTracker
 
 THRESHOLD = .85
-HOLD = 1.0
+HOLD = 0.5
 RELEASE = .5
 
 
