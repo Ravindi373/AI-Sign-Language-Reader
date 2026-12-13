@@ -15,8 +15,8 @@ class HandTracker:
             static_image_mode=False,
             max_num_hands=2,
             model_complexity=1,
-            min_detection_confidence=0.35,
-            min_tracking_confidence=0.4
+            min_detection_confidence=0.70,
+            min_tracking_confidence=0.70
         )
 
         self.landmark_style = self.mp_draw.DrawingSpec(
