@@ -1,205 +1,65 @@
-
+import json
+import re
 from pathlib import Path
 
-# ==========================================
-# PROJECT PATHS
-# ==========================================
-
-BASE_DIR = Path(__file__).resolve().parent.parent
-
-DATA_DIR = BASE_DIR / "dataset" / "english"
-
-STATIC_DIR = DATA_DIR / "static"
-DYNAMIC_DIR = DATA_DIR / "dynamic"
-UNKNOWN_DIR = DATA_DIR / "unknown"
-
-MODEL_DIR = BASE_DIR / "models" / "english"
-
-
-# ==========================================
-# SIGN LANGUAGE ALPHABET
-# ==========================================
-
-LANGUAGE = "english"
-SIGN_LANGUAGE = "BSL"
-
-ALL_LETTERS = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-
-
-# Static gestures - 24 letters
-
-STATIC_LETTERS = [
-    "A", "B", "C", "D", "E", "F", "G",
-    "I", "K", "L", "M", "N", "O", "P",
-    "Q", "R", "S", "T", "U", "V", "W",
-    "X", "Y", "Z"
-]
-
-
-# Dynamic gestures - 2 letters
-
-DYNAMIC_LETTERS = ["H", "J"]
-
-
-# Single-handed gestures
-
-SINGLE_HAND_LETTERS = ["C"]
-
-
-# Two-handed gestures
-
-TWO_HAND_LETTERS = [
-    letter for letter in ALL_LETTERS
-    if letter not in SINGLE_HAND_LETTERS
-]
-
-
-# ==========================================
-# HAND LANDMARK CONFIGURATION
-# ==========================================
-
-MAX_HANDS = 2
-
-LANDMARKS_PER_HAND = 21
-
-COORDINATES_PER_LANDMARK = 3
-
-HAND_PRESENCE_FEATURES = 2
-
-# 2 hands x 21 landmarks x 3 coordinates
-# + 2 hand presence indicators = 128
-
-FEATURE_SIZE = (
-    MAX_HANDS
-    * LANDMARKS_PER_HAND
-    * COORDINATES_PER_LANDMARK
-    + HAND_PRESENCE_FEATURES
-)
-
-
-# ==========================================
-# DYNAMIC GESTURE CONFIGURATION
-# ==========================================
-
-SEQUENCE_LENGTH = 30
-
-CAPTURE_FPS = 20
-
-FRAME_INTERVAL = 1 / CAPTURE_FPS
-
-
-# ==========================================
-# CAMERA CONFIGURATION
-# ==========================================
-
+ROOT = Path(__file__).resolve().parents[1]
 CAMERA_INDEX = 0
+CAMERA_WIDTH, CAMERA_HEIGHT = 640, 480
+CAPTURE_FPS = 20
+SEQUENCE_LENGTH = 30
+RAW_SIZE = 128
+SCHEMA = "v2_raw_image_width_units"
+DETECTION_CONFIDENCE = .65
+TRACKING_CONFIDENCE = .65
+STATIC_CONFIDENCE = .60
+DYNAMIC_CONFIDENCE = .75
+HOLD_SECONDS = 4.
+RELEASE_SECONDS = .3
+PREPARE_SECONDS = 5.
+NEXT_SEQUENCE_SECONDS = 3.
+STATIC_INTERVAL = .2
+UNKNOWN = "UNKNOWN"
 
-FRAME_WIDTH = 640
+def profile(name):
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+        raise ValueError("Invalid profile name")
+    p = json.loads((ROOT / "profiles" / (name + ".json")).read_text(encoding="utf-8"))
+    labels = p["static"] + p["dynamic"]
+    if not labels or len(labels) != len(set(labels)) or any(
+        not re.fullmatch(r"[A-Z0-9_-]+", x) or x == UNKNOWN for x in labels
+    ):
+        raise ValueError("Use unique uppercase ASCII label IDs; UNKNOWN is reserved.")
+    if not set(p.get("single_hand", [])).issubset(labels):
+        raise ValueError("single_hand must contain configured labels")
+    return p
 
-FRAME_HEIGHT = 480
+def data_dir(name, mode):
+    return ROOT / "dataset" / name / mode
 
-MIN_DETECTION_CONFIDENCE = 0.7
+def model_dir(name, mode, algorithm, features):
+    return ROOT / "models" / name / mode / (algorithm + "_" + features)
 
-MIN_TRACKING_CONFIDENCE = 0.7
+def dataset_schema(root, create=False):
+    marker = root / "schema.json"
+    expected = {"schema": SCHEMA, "capture_fps": CAPTURE_FPS,
+                "sequence_length": SEQUENCE_LENGTH}
+    if marker.exists():
+        if json.loads(marker.read_text()) != expected:
+            raise ValueError("Dataset schema/rate mismatch. Use a fresh v2 dataset.")
+    elif create:
+        if any(root.glob("*/*/*.npy")):
+            raise ValueError("Unmarked dataset contains arrays. Do not mix old data with v2.")
+        root.mkdir(parents=True,exist_ok=True)
+        marker.write_text(json.dumps(expected,indent=2))
+    else:
+        raise ValueError("Dataset schema missing. Collect fresh v2 data first.")
 
-
-# ==========================================
-# DATA COLLECTION CONFIGURATION
-# ==========================================
-
-STATIC_SAMPLES_PER_LETTER = 1000
-
-DYNAMIC_SEQUENCES_PER_LETTER = 300
-
-STATIC_CAPTURE_INTERVAL = 0.2
-
-
-# ==========================================
-# MODEL TRAINING CONFIGURATION
-# ==========================================
-
-RANDOM_STATE = 42
-
-TEST_SIZE = 0.2
-
-VALIDATION_SIZE = 0.2
-
-BATCH_SIZE = 32
-
-EPOCHS = 100
-
-EARLY_STOPPING_PATIENCE = 10
-
-N_ESTIMATORS = 200
-
-
-# ==========================================
-# LIVE INFERENCE CONFIGURATION
-# ==========================================
-
-CONFIDENCE_THRESHOLD = 0.85
-
-SMOOTHING_WINDOW = 5
-
-UNKNOWN_LABEL = "UNKNOWN"
-
-
-# ==========================================
-# MODEL FILE PATHS
-# ==========================================
-
-STATIC_MODEL_PATH = MODEL_DIR / "static_model.pkl"
-
-DYNAMIC_MODEL_PATH = MODEL_DIR / "dynamic_model.keras"
-
-DYNAMIC_LABELS_PATH = MODEL_DIR / "dynamic_labels.pkl"
-
-
-# ==========================================
-# CREATE REQUIRED DIRECTORIES
-# ==========================================
-
-for path in (
-    STATIC_DIR,
-    DYNAMIC_DIR,
-    UNKNOWN_DIR,
-    MODEL_DIR
-):
-    path.mkdir(parents=True, exist_ok=True)
-
-
-# Create static letter directories
-
-for letter in STATIC_LETTERS:
-    (STATIC_DIR / letter).mkdir(
-        parents=True,
-        exist_ok=True
-    )
-
-
-# Create dynamic letter directories
-
-for letter in DYNAMIC_LETTERS:
-    (DYNAMIC_DIR / letter).mkdir(
-        parents=True,
-        exist_ok=True
-    )
-
-
-# ==========================================
-# VALIDATE CONFIGURATION
-# ==========================================
-
-assert len(STATIC_LETTERS) == 24
-
-assert len(DYNAMIC_LETTERS) == 2
-
-assert not set(STATIC_LETTERS).intersection(
-    DYNAMIC_LETTERS
-)
-
-assert set(STATIC_LETTERS + DYNAMIC_LETTERS) == set(
-    ALL_LETTERS
-)
-
-assert FEATURE_SIZE == 128
+# V3 model feature representation; V2 raw landmarks remain compatible.
+DEFAULT_FEATURES = "sign"
+FEATURE_VERSION = "sign_geometry_v1"
+RULE_VERSION = "english_soft_rules_v1"
+RULE_CONTACT_SCALE = .30  # relative to receiving hand palm length
+RULE_MIN_AI = .10
+RULE_MAX_AI_GAP = .30
+RULE_WEIGHT_GRID = (0., .5, 1., 1.5)
+# Rule fusion is tuned on validation data, not test data. 0 means AI-only.

@@ -3,10 +3,7 @@ venv/
 __pycache__/
 *.pyc
 .env
-.vscode/
 dataset/**
-!dataset/**/
-!dataset/**/.gitkeep
+!dataset/.gitkeep
 models/**
-!models/**/
-!models/**/.gitkeep
+!models/.gitkeep
