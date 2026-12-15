@@ -1,78 +1,277 @@
-# AI Sign Language Reader V3 — hybrid recognition
-English-first research prototype for Sri Lankan fingerspelling, using the user's BSL-based alphabet configuration. Verify signs and the static/dynamic classification with a qualified local signer before large-scale collection. The default is 24 static letters and H/J dynamic. No YOLO.
+# AI Sign Language Reader — V3
 
-## Start on Windows (CMD)
-New users can extract into a new folder. Existing V2 users should read UPGRADE_V3.md first: V3 preserves the V2 raw dataset schema, so compatible V2 data can be reused. Do not mix in older V1 data. Back up your existing project and dataset.
+**Real-time hybrid fingerspelling recognition using computer vision, machine learning, deep learning and Explainable AI.**
 
-```bat
-cd /d "D:\Sign-Language-Reader-v3"
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white) ![MediaPipe](https://img.shields.io/badge/MediaPipe-Hand%20Tracking-0097A7) ![TensorFlow](https://img.shields.io/badge/TensorFlow-TCN-FF6F00?logo=tensorflow) ![Scikit-learn](https://img.shields.io/badge/Scikit--learn-Random%20Forest-F7931E) ![SHAP](https://img.shields.io/badge/XAI-SHAP-7952B3)
+
+## Project Overview
+
+AI Sign Language Reader is an English-first research prototype for Sri Lankan fingerspelling using a configurable BSL-based alphabet. It converts webcam hand gestures into text by combining learned predictions with predefined A–Z gesture geometry. Static signs are classified using Random Forest, while dynamic signs are classified using a Temporal Convolutional Network (TCN).
+
+The objective is to improve discrimination between visually similar signs through sign-specific features and soft rule-based evidence, and to evaluate whether these additions improve recognition on unseen signers.
+
+## Key Features
+
+- Real-time one- and two-hand landmark tracking with MediaPipe and OpenCV.
+- Static and dynamic alphabet recognition (24 static letters and H/J dynamic in the default profile).
+- Advanced feature engineering: coordinates, joint angles, finger extension, orientation, contact distances, palm geometry and motion.
+- Hybrid AI and A–Z rule-based recognition with validation-selected fusion weights.
+- Automatic character accumulation, space, deletion and text clearing.
+- Confidence and hand-count checks, optional UNKNOWN class and face-aware rejection.
+- SHAP explanations for Random Forest and separate rule audit reports.
+- Participant-disjoint evaluation and configurable vocabulary profiles.
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    A[Webcam / OpenCV] --> B[MediaPipe hand tracking]
+    B --> C[Raw landmarks and hand presence masks]
+    C --> D[Advanced sign-specific feature extraction]
+    C --> G[A-Z geometric gesture rules]
+    D --> E[Static: Random Forest]
+    D --> F[Dynamic: TCN - 30 frames]
+    E --> H[AI prediction scores]
+    F --> H
+    G --> I[Soft rule fusion]
+    H --> I
+    I --> J[Confidence and hand-count validation]
+    J --> K[Recognized character]
+    K --> L[Text output]
+    E -. Offline explanation .-> M[TreeSHAP reports]
+    G -. Offline audit .-> N[Rule evidence reports]
+```
+
+### Training pipeline
+
+```mermaid
+flowchart LR
+    A[Labelled gesture collection] --> B[Raw landmark dataset]
+    B --> C[Feature extraction]
+    C --> D[Participant-disjoint split]
+    D --> E[Model training]
+    E --> F[Validation and rule weight selection]
+    F --> G[Held-out evaluation]
+    G --> H[Saved models and reports]
+```
+
+### Recognition models
+
+| Component | Input | Purpose |
+|---|---|---|
+| Random Forest | 289 features per static frame | Classify hand shape and finger positions |
+| TCN | 30 × 586 features | Learn temporal movement patterns with causal dilated residual convolutions |
+| Rule-based recognition | Hand geometry and contact cues | Supply soft evidence for A–Z classification |
+| SHAP | Random Forest features | Explain feature contributions offline |
+
+### Feature engineering
+
+| Representation | Static | Dynamic (per frame) |
+|---|---:|---:|
+| Advanced (V2) | 217 | 442 |
+| Sign-specific (V3) | 289 | 586 |
+
+Raw data stores 128 values: two hands × 21 landmarks × 3 coordinates, plus two presence masks. V3 adds 72 static features for finger extension, palm orientation, fingertip contact, palm locations, spread and projected crossing. Dynamic features also include frame differences and wrist motion.
+
+For example, A, E, I, O and U are distinguished using the proximity of the dominant index fingertip to the other hand's thumb, index, middle, ring and little fingertips respectively. Contact is estimated from projected geometry, not directly measured.
+
+## Technology Stack
+
+| Technology | Role |
+|---|---|
+| Python 3.11 (64-bit) | Development environment |
+| OpenCV | Camera capture and live interface |
+| MediaPipe | Hand landmark extraction |
+| NumPy | Numerical feature processing |
+| Scikit-learn | Random Forest and evaluation |
+| TensorFlow / Keras | TCN and LSTM baseline |
+| SHAP | Explainable AI |
+| Git / GitHub | Version control |
+
+## Repository Structure
+
+```text
+AI-Sign-Language-Reader/
+├── dataset/
+│   └── english/
+│       ├── static/                 # Static samples (local)
+│       ├── dynamic/                # Motion sequences (local)
+│       └── words/                  # Reserved word dataset directory
+├── models/
+│   └── english/                    # Generated models and reports
+├── profiles/
+│   ├── english.json                # Default alphabet configuration
+│   └── custom.example.json         # Custom vocabulary template
+├── src/
+│   ├── __init__.py
+│   ├── camera.py                   # Camera utilities
+│   ├── config.py                   # Settings and thresholds
+│   ├── data_collector.py           # Labelled gesture collection
+│   ├── explain.py                  # SHAP and rule audits
+│   ├── features.py                 # Feature engineering
+│   ├── gesture_rules.py            # A–Z gesture definitions
+│   ├── hand_tracking.py            # MediaPipe tracking
+│   ├── live_inference.py           # Live recognition entry point
+│   ├── models.py                   # Neural network architectures
+│   ├── predict.py                  # Prediction and text output
+│   ├── rule_based_recognition.py   # Geometry scoring and fusion
+│   ├── test_camera.py              # Camera diagnostics
+│   ├── train.py                    # Model training and evaluation
+│   └── training_data.py            # Dataset loading and splitting
+├── tests/
+│   ├── test_pipeline.py
+│   └── test_rules.py
+├── app.py
+├── requirements.txt
+├── .gitignore
+└── README.md
+```
+
+Datasets and trained model artifacts are kept locally and are not distributed with the repository. The tree shows the current GitHub layout, with comments indicating local/generated content.
+
+## How to Run Locally
+
+### 1. Prerequisites
+
+- Python 3.11 (64-bit), Git, webcam and VS Code.
+- Windows PowerShell commands below; run from the repository root.
+- CPU is sufficient for initial experiments.
+
+### 2. Clone the repository
+
+```powershell
+git clone https://github.com/Ravindi373/AI-Sign-Language-Reader.git
+cd AI-Sign-Language-Reader
+code .
+```
+
+If you already cloned the repository, open the existing folder instead.
+
+### 3. Create and activate a virtual environment
+
+```powershell
 py -3.11 -m venv venv
-venv\Scripts\activate.bat
+.\venv\Scripts\Activate.ps1
+```
+
+For Windows CMD, use `venv\Scripts\activate.bat` instead.
+
+### 4. Install dependencies
+
+```powershell
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python -m pip check
+```
+
+Use the pinned dependencies; avoid independently upgrading TensorFlow, Keras, NumPy or protobuf.
+
+### 5. Test the webcam
+
+```powershell
 python -m src.test_camera
 ```
 
-Use PowerShell activation `.\venv\Scripts\Activate.ps1` if preferred. Use a fresh environment with 64-bit Python 3.11; do not upgrade TensorFlow, Keras, NumPy or protobuf individually. These pins follow the previous Windows working environment plus SHAP. CPU is sufficient for the first experiments.
+### 6. Collect gesture data
 
-## Collect
-```bat
+```powershell
+python -m src.data_collector
+```
+
+Alternatively, select the collection mode explicitly:
+
+```powershell
 python -m src.data_collector --mode static
 python -m src.data_collector --mode dynamic
 ```
-Enter a sign ID, participant ID (e.g. P001), sample/sequence count. Same person always gets the same ID. Countdown: 5 seconds, P pause/resume, Q quit. Static capture starts automatically after the required hands remain detected for 0.5 s. Dynamic capture: hold the starting pose, then move on MOVE NOW, perform one complete gesture during the 30-frame window, then prepare for the next attempt. Target sampling rate 20 FPS; actual rate depends on camera/processing and may be slower. Check raw AVI clips for complete motion; collection validates hand count, not sign correctness. Vary lighting, orientation, distance and session; do not batch hundreds of near-identical frames. Obtain consent before recording participants (raw images/videos include faces).
 
-Start with 3+ participants covering ALL configured classes in each mode; 10–20 diverse signers is preferable. Start with 100–200 varied static frames and 30–50 independent movement clips per class per participant, then expand based on evaluation. Collect UNKNOWN in both modes (random non-sign hand shapes, transitions and non-sign movements). UNKNOWN accepts any detected hand count; for face false positives the collection face filter is disabled only for UNKNOWN. Negative samples are optional in code but strongly recommended; a closed-set model otherwise predicts a known label for arbitrary input. Empty scenes are rejected before classification. Actual target accuracy is unverified.
+Enter the sign label, participant ID and sample count. Use the same ID for the same person. Follow the countdown and movement prompts. Press P to pause/resume and Q to quit.
 
-## Train
-```bat
+Collect every configured class from at least three different participants; 10–20 diverse signers is preferable. Start with 100–200 varied static samples and 30–50 independent dynamic clips per class per participant. Include UNKNOWN gestures in both modes to help reject non-signs. Obtain consent before recording and keep raw images and videos private.
+
+### 7. Train the models
+
+For a preliminary experiment with one participant:
+
+```powershell
+python -m src.train --demo
+```
+
+For participant-independent evaluation, after collecting complete datasets from at least three people:
+
+```powershell
 python -m src.train
-python -m src.train --mode static
-python -m src.train --mode dynamic
 ```
-Default: Random Forest for static and residual TCN for dynamic, both with the new sign-specific features. English models select a soft rule-fusion weight on validation macro F1 (including zero, the AI-only baseline). Both require every configured class. Train, validation and test are participant-disjoint by default, with all classes in each. If incomplete coverage, console shows per-participant class counts. Collect missing labels instead of renaming participant IDs. For preliminary testing only, use `--demo` which permits sample-based splits when necessary; such metrics may be inflated. Model files and metrics go to models/english/static/rf_sign and models/english/dynamic/tcn_sign. Model save/load is checked for TensorFlow. Each folder has evaluation.json comparing AI-only and hybrid scores, both confusion matrices, and metadata.json recording the selected weight. Closed-set test metrics do not measure the live hold-time/rejection policy. Batch latency is not live FPS.
 
-## Controlled comparison
+To train only one model:
 
-Compare V2 advanced features against the new sign-specific features as well as the coordinate baseline. Use `--features advanced` and `--features sign` with the same dataset; the default is sign.
-```bat
-python -m src.train --mode static --features coordinates
-python -m src.train --mode dynamic --features coordinates --dynamic-model lstm
-python -m src.train --mode dynamic --dynamic-model lstm
-python -m src.train --mode dynamic --features coordinates
+```powershell
+python -m src.train --mode static --demo
+python -m src.train --mode dynamic --demo
 ```
-Compare each experiment on the same unchanged dataset using the deterministic split, report accuracy and macro F1 per task, and include independent signer testing. Do not tune on test results repeatedly; collect a separate final holdout cohort after model selection.
 
-## Explainable AI
-```bat
-python -m src.explain --letter E
-python -m src.explain --letter W
-```
-TreeSHAP provides class-specific mean absolute attributions for Random Forest on up to 128 held-out samples, saved as PNG and JSON. This explains the Random Forest, not the complete hybrid decision or physical sign correctness. V3 also exports rule_audit_<label>.json for the selected class, with separate rule evidence and AI/hybrid scores on held-out samples. TCN SHAP is not implemented.
+Remove `--demo` when sufficient participant coverage is available. Both-mode training requires complete static and dynamic datasets. Demo results may overestimate performance on unseen people.
 
-## Live inference
-```bat
+Default model output directories:
+
+- `models/english/static/rf_sign/`
+- `models/english/dynamic/tcn_sign/`
+
+### 8. Start live recognition
+
+```powershell
 python -m src.live_inference
 ```
-The panel shows the AI label, final label, and selected rule weight. Run `python -m src.live_inference --no-rules` to disable the rule stage. S switches static; D switches dynamic (only if trained); click webcam window first. Static sign is added after 4 continuous seconds, final score >= 60%, correct hand count and not UNKNOWN. Dynamic sequence is added after 30 frames, final score >= 75%, correct final hand count and not UNKNOWN; lower both hands briefly to rearm. Static duplicates require release or another accepted letter. SPACE, B, C, Q: space, delete, clear, quit. Scores are not calibrated probabilities of correctness. Thresholds are configurable in src/config.py; disabling them may increase false positives. Face-aware rejection is conservative but can block genuine signs in front of the face; no guarantee of eliminating all false positives. Dynamic is a prompted fixed-window classifier, not automatic movement segmentation; collect UNKNOWN stationary sequences too.
 
-Optional baseline: `python -m src.live_inference --features coordinates --dynamic-model lstm`.
-## Features
+| Key | Action |
+|---|---|
+| S | Static mode |
+| D | Dynamic mode (requires trained model) |
+| Space | Insert space |
+| B | Delete last character |
+| C | Clear text |
+| Q | Quit |
 
-V3 adds 72 features: finger extension, palm-plane view/orientation, fingertip-specific contact, palm center/edge/web locations, finger spread and projected crossing. Static sign features: 289; dynamic sign features: 586 per frame (30 frames). Rules support all A–Z as soft scores, mirrored across dominant hands. H/J pose cues and S overlap are provisional; TCN handles motion. Cross-hand contact is inferred from projected XY proximity, not actual skin contact; palm front/back cannot always be distinguished. Rules apply to the English alphabet profile only and cannot guarantee higher accuracy.
+Click the camera window before using keyboard controls. The documented default policy accepts a stable static sign after four seconds with a score of at least 60%; dynamic recognition uses a 30-frame window and a score of at least 75%. Correct hand count and non-UNKNOWN output are also required. Lower both hands briefly to rearm dynamic recognition. Thresholds can be adjusted in `src/config.py`; scores are not calibrated probabilities.
 
-Raw 128 values: 2 hands x 21 x 3 plus presence masks, stored before normalization, x/y in image-width units and z relative to each hand wrist. Static features: 128 normalized coordinates and masks + 30 joint angles, 20 fingertip distances, 12 palm/orientation vector components, 25 cross-hand XY distances, 2 wrist XY offsets = 217. Dynamic advanced: 217 + 217 frame differences + 4 wrist displacement + 4 wrist velocity = 442 per frame. Motion is in normalized image units per sampled frame, not calibrated physical units. Cross-hand z is not comparable. TCN uses causal dilated residual convolutions (1,2,4,8). Training uses class weights for imbalance.
+### 9. Generate Explainable AI reports
 
-## Extending to words and Sinhala
-This is English-first, not a completed bilingual translator. Copy profiles/custom.example.json to e.g. profiles/english_words.json or profiles/sinhala.json. Ask a signer to verify vocabulary, static/dynamic labels, and hand counts. Use uppercase ASCII IDs, e.g. WATER, and optional output mapping {"WATER":"වතුර"}. Use --profile english_words (or sinhala) on collection, training, explanation and inference. Distinct static and dynamic labels only. The current hand-only models cannot represent every sign involving body/face cues; add pose/face features and retrain when needed. For custom word profiles face filtering defaults off. Unicode output is printed to the terminal while the OpenCV preview is ASCII only. Fully bilingual UI, continuous signing, automatic mode switching and full sentence translation are future work. No trained models, datasets or hardware claims included.
+```powershell
+python -m src.explain --letter E
+```
 
-## Tests and Git
-```bat
+Replace E with another trained static letter. TreeSHAP generates class-specific feature attribution plots and JSON reports. The separate rule audit records rule evidence and AI/hybrid scores. TCN SHAP is not implemented.
+
+## Model Evaluation and Research Contribution
+
+The system saves evaluation metrics, confusion matrices and metadata, including the selected rule weight. Compare coordinate-only, advanced and sign-specific features on the same participant splits. Compare LSTM against TCN and AI-only against hybrid recognition.
+
+```powershell
+python -m src.train --mode static --features coordinates
+python -m src.train --mode static --features advanced
+python -m src.train --mode static --features sign
+python -m src.train --mode dynamic --dynamic-model lstm
+python -m src.train --mode dynamic
+python -m src.live_inference --no-rules
+```
+
+Use accuracy, macro F1, per-class precision/recall, confusion matrices and independently measured live latency. Rule fusion is selected on validation macro F1, including a zero-weight AI-only option. Do not tune repeatedly on test data. No verified real-world accuracy improvement is claimed here.
+
+## Testing
+
+```powershell
 python -m unittest discover -s tests
 python -m compileall -q src
-git init
-git add src tests profiles README.md UPGRADE_V3.md requirements.txt .gitignore app.py dataset/.gitkeep models/.gitkeep
-git commit -m "Add Add sign-specific features and hybrid recognition V3"
 ```
-Create a new branch or repository rather than overwriting your previous work. Dataset, trained models and venv are gitignored. The unit tests and synthetic Random Forest training were run in a separate environment. Real webcam, TensorFlow training and SHAP execution require testing on your machine.
+
+## Limitations and Future Work
+
+- Verify the configured alphabet and H/J movement and S overlap with a qualified local signer.
+- Occlusion and palm front/back ambiguity can affect landmark geometry; face-aware filtering can reject genuine signs near the face.
+- Dynamic recognition uses fixed windows, not automatic continuous sign segmentation.
+- Custom profiles provide a path toward isolated word and Sinhala recognition; these are not completed bilingual translation features.
+- Future work includes broader signer evaluation, continuous signing, automatic mode selection and additional body/face cues.
+
+## Repository
+
+[AI-Sign-Language-Reader on GitHub](https://github.com/Ravindi373/AI-Sign-Language-Reader)
