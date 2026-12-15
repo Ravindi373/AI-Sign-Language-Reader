@@ -272,6 +272,3 @@ python -m compileall -q src
 - Custom profiles provide a path toward isolated word and Sinhala recognition; these are not completed bilingual translation features.
 - Future work includes broader signer evaluation, continuous signing, automatic mode selection and additional body/face cues.
 
-## Repository
-
-[AI-Sign-Language-Reader on GitHub](https://github.com/Ravindi373/AI-Sign-Language-Reader)
