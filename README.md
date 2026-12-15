@@ -1,4 +1,4 @@
-# AI Sign Language Reader — V3
+# AI Sign Language Reader 
 
 **Real-time hybrid fingerspelling recognition using computer vision, machine learning, deep learning and Explainable AI.**
 
