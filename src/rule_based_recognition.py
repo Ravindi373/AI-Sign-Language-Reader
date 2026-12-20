@@ -6,11 +6,11 @@ Rules support either dominant hand.
 
 Updated L:
 - Receiving hand flat with fully extended fingers.
-- Active index finger touches the palm center.
+- Active index finger touches either the low outer palm edge near the wrist or the palm center.
 
 Updated T:
-- Receiving hand open with slightly bent fingers.
-- Active index finger touches the lower outer palm edge.
+- Receiving hand open; fingers may be slightly bent.
+- Active index finger touches the middle or upper-middle outer palm edge.
 """
 
 import numpy as np
@@ -281,6 +281,7 @@ def geometry(raw):
 
         if not present.all():
             out.update(zip(keys, [0.0] * len(keys)))
+            out[f"{b}_index_to_{a}_contact_height"] = 0.0
             continue
 
         p = (
@@ -296,6 +297,17 @@ def geometry(raw):
         rc = r[[0, 5, 9, 13, 17]].mean(axis=0)
 
         tip = r[8]
+
+        # Rule-only contact height: project the pointing fingertip onto
+        # the receiving hand's wrist-to-middle-knuckle axis.
+        # 0 = wrist height, 1 = middle-finger MCP height.
+        # Do not add this to geometry_names(): the trained feature vector
+        # remains 72 geometry values (289 static features overall).
+        palm_axis = p[9] - p[0]
+        out[f"{b}_index_to_{a}_contact_height"] = float(
+            np.dot(tip - p[0], palm_axis)
+            / max(float(np.dot(palm_axis, palm_axis)), EPS)
+        )
 
         web = (p[2] + p[5]) / 2
 
@@ -502,39 +514,37 @@ def directional_rules(g, a, b):
     # UPDATED: L AND T DIFFERENTIATION
     # ==============================================
 
+    # L permits two contact regions: low outer edge or palm center.
+    # T permits the middle/upper-middle outer edge.
     receiver_extension = open4(a)
+    height = d(f"index_to_{a}_contact_height")
+    edge_dist = d(f"index_to_{a}_outer_edge")
+    center_dist = d(f"index_to_{a}_palm_center")
 
-    # L: receiving hand straight and fully extended.
-    straight_receiver = clip(
-        (receiver_extension - 0.90) / 0.10
+    # Wrist-relative height is rotation/scale tolerant in the image plane.
+    low_contact = clip((0.43 - height) / 0.28)
+    high_contact = clip((height - 0.23) / 0.27)
+
+    outer_contact = near(edge_dist, 0.45)
+    outer_side = clip(
+        (0.05 - d(f"index_to_{a}_palm_u")) / 0.35
     )
 
-    # T: receiving hand slightly bent inward.
-    # Starting thresholds: validate against labelled L/T samples.
-    slight_bend_receiver = near(
-        abs(receiver_extension - 0.86),
-        0.05
-    )
-
-    if receiver_extension >= 0.95:
-        slight_bend_receiver *= 0.20
-
-    # Normalized image-plane contact distances.
-    center_dist = d(
-        f"index_to_{a}_palm_center"
-    )
-
-    edge_dist = d(
-        f"index_to_{a}_outer_edge"
-    )
-
+    # Relative proximity helps separate a center touch from a side touch.
     center_preference = clip(
-        0.5 + (edge_dist - center_dist) / 0.25
+        (edge_dist - center_dist + 0.06) / 0.22
+    )
+    edge_preference = clip(
+        (center_dist - edge_dist + 0.06) / 0.22
     )
 
-    edge_preference = clip(
-        0.5 + (center_dist - edge_dist) / 0.25
-    )
+    # L: either region is sufficient; neither must satisfy both.
+    lower_edge_match = low_contact * mean(outer_contact, outer_side)
+    palm_center_match = near(center_dist, 0.30) * center_preference
+    l_contact = max(lower_edge_match, palm_center_match)
+
+    # T: specifically a higher contact on the outer edge, not palm center.
+    t_contact = high_contact * mean(outer_contact, outer_side) * edge_preference
 
     # ==============================================
     # Letter-specific rules
@@ -617,17 +627,13 @@ def directional_rules(g, a, b):
         # ==========================================
         # UPDATED L
         # Fully extended receiving-hand fingers
-        # Active index at palm center
+        # Active index near wrist on outer palm edge OR at palm center
         # ==========================================
 
         "L": mean(
+            l_contact, l_contact, l_contact, l_contact, l_contact,
             index_only(b),
-            straight_receiver,
-            straight_receiver,
-            straight_receiver,
-            near(center_dist, 0.25),
-            center_preference,
-            center_preference,
+            receiver_extension,
             face(a)
         ),
 
@@ -697,18 +703,14 @@ def directional_rules(g, a, b):
 
         # ==========================================
         # UPDATED T
-        # Slightly bent receiving-hand fingers
-        # Active index at lower outer palm edge
+        # Open receiving-hand fingers
+        # Active index at mid or upper-middle outer palm edge
         # ==========================================
 
         "T": mean(
+            t_contact, t_contact, t_contact, t_contact, t_contact,
             index_only(b),
-            slight_bend_receiver,
-            slight_bend_receiver,
-            slight_bend_receiver,
-            near(edge_dist, 0.25),
-            edge_preference,
-            edge_preference,
+            receiver_extension,
             face(a)
         ),
 
