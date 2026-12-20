@@ -504,22 +504,22 @@ def directional_rules(g, a, b):
 
     receiver_extension = open4(a)
 
-    # L: Receiving hand fingers fully extended
-
+    # L: receiving hand straight and fully extended.
     straight_receiver = clip(
-        (receiver_extension - .75) / .25
+        (receiver_extension - 0.90) / 0.10
     )
 
-    # T: Receiving hand fingers slightly bent
-    # Initial heuristic target; validate using real data.
-
+    # T: receiving hand slightly bent inward.
+    # Starting thresholds: validate against labelled L/T samples.
     slight_bend_receiver = near(
-        abs(receiver_extension - .88),
-        .09
+        abs(receiver_extension - 0.86),
+        0.05
     )
 
-    # Contact distances
+    if receiver_extension >= 0.95:
+        slight_bend_receiver *= 0.20
 
+    # Normalized image-plane contact distances.
     center_dist = d(
         f"index_to_{a}_palm_center"
     )
@@ -528,16 +528,12 @@ def directional_rules(g, a, b):
         f"index_to_{a}_outer_edge"
     )
 
-    # Prefer palm center for L
-
     center_preference = clip(
-        .5 + (edge_dist - center_dist) / .45
+        0.5 + (edge_dist - center_dist) / 0.25
     )
 
-    # Prefer outer palm edge for T
-
     edge_preference = clip(
-        .5 + (center_dist - edge_dist) / .45
+        0.5 + (center_dist - edge_dist) / 0.25
     )
 
     # ==============================================
@@ -626,13 +622,13 @@ def directional_rules(g, a, b):
 
         "L": mean(
             index_only(b),
-            palm("index"),
-            palm("index"),
             straight_receiver,
             straight_receiver,
+            straight_receiver,
+            near(center_dist, 0.25),
             center_preference,
-            face(a),
-            face(b)
+            center_preference,
+            face(a)
         ),
 
         # M: Three fingers against palm
@@ -707,13 +703,13 @@ def directional_rules(g, a, b):
 
         "T": mean(
             index_only(b),
-            near(edge_dist, .28),
-            near(edge_dist, .28),
             slight_bend_receiver,
             slight_bend_receiver,
+            slight_bend_receiver,
+            near(edge_dist, 0.25),
             edge_preference,
-            face(a),
-            face(b)
+            edge_preference,
+            face(a)
         ),
 
         # V: Two separated fingers against palm
