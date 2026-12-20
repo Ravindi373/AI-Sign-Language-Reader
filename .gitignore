@@ -7,3 +7,4 @@ dataset/**
 !dataset/.gitkeep
 models/**
 !models/.gitkeep
+rule_based_recognition_backup.py
