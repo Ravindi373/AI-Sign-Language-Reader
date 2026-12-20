@@ -3,8 +3,17 @@ venv/
 __pycache__/
 *.pyc
 .env
+
+# Dataset - track landmark data and schema only
 dataset/**
+!dataset/**/
+!dataset/**/*.npy
+!dataset/**/schema.json
 !dataset/.gitkeep
+
+# Trained models
 models/**
 !models/.gitkeep
+
+# Backup files
 rule_based_recognition_backup.py
